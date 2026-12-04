@@ -32,7 +32,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         Loaded += async (sender, args) => await InitWebViewAsync();
         SourceInitialized += (sender, args) => { pin = new DesktopPin(new WindowInteropHelper(this).Handle); frost = new FrostPanels(this); RestorePlacement(); ApplyWindowStyle(); ApplyPinned(); };
-        Activated += (sender, args) => { OnFirstActivation(); if (App.Settings.Window.Pinned) pin?.SendToBottom(); };
+        Activated += (sender, args) => { OnFirstActivation(); RefreshDpi(); if (App.Settings.Window.Pinned) pin?.SendToBottom(); };
+        IsVisibleChanged += (sender, args) => { if (IsVisible) RefreshDpi(); };
         StateChanged += (sender, args) => { UpdateFrameMargin(); PushWindowState(); placementSaveTimer.Stop(); placementSaveTimer.Start(); };
         LocationChanged += (sender, args) => { if (!placing) { placementSaveTimer.Stop(); placementSaveTimer.Start(); } if (wallpaperFrost) PushWallpaper(); CheckBehind(); };
         behindTimer.Tick += (sender, args) => CheckBehind();
@@ -40,7 +41,7 @@ public partial class MainWindow : Window
         SizeChanged += (sender, args) => { if (!placing) { placementSaveTimer.Stop(); placementSaveTimer.Start(); } };
         placementSaveTimer.Tick += (sender, args) => { placementSaveTimer.Stop(); SavePlacement(); };
         // Plug, unplug, dock, resolution or scaling change: wait for Windows to settle, then go where this setup had it (SPEC.md › Monitor setups)
-        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (sender, args) => Dispatcher.BeginInvoke(() => { placementSaveTimer.Stop(); displaysSettleTimer.Stop(); displaysSettleTimer.Start(); });
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (sender, args) => Dispatcher.BeginInvoke(() => { RefreshDpi(); placementSaveTimer.Stop(); displaysSettleTimer.Stop(); displaysSettleTimer.Start(); });
         displaysSettleTimer.Tick += (sender, args) => { displaysSettleTimer.Stop(); RestorePlacement(); };
         App.StatusChanged += () => Push(JsonSerializer.Serialize(new { type = "update", version = App.Updater.ReadyVersion }));
         App.Tip += (title, text) => Push(JsonSerializer.Serialize(new { type = "tip", title, text }));
@@ -296,8 +297,23 @@ public partial class MainWindow : Window
         }
         finally { placing = false; if (pin != null) pin.AllowPlacement = false; }
         if (CurrentPlacement == null) Dispatcher.BeginInvoke(SavePlacement, DispatcherPriority.ApplicationIdle);
+        RefreshDpi();
         ApplyUiScale();
         if (App.Settings.Window.Pinned) pin?.SendToBottom();
+    }
+
+    // After a dock or monitor change Windows can leave the window on a screen with another scale without WPF hearing of it (WM_DPICHANGED lost or blocked by the pin),
+    // so everything draws at the old scale (tiny or huge). If the monitor's real DPI differs from WPF's, replay WM_DPICHANGED with the current rect so WPF and WebView2 rescale.
+    void RefreshDpi()
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero || WindowState == WindowState.Minimized) return;
+        var monitorDpi = GetDpiForWindow(handle);
+        if (monitorDpi == 0 || Math.Abs(monitorDpi / 96.0 - VisualTreeHelper.GetDpi(this).DpiScaleX) < 0.01 || !GetWindowRect(handle, out var windowRect)) return;
+        var rectPointer = Marshal.AllocHGlobal(Marshal.SizeOf<NativeRect>());
+        placing = true; if (pin != null) pin.AllowPlacement = true; // the pin would otherwise lock the size WPF asks for
+        try { Marshal.StructureToPtr(windowRect, rectPointer, false); SendMessage(handle, 0x02E0, (IntPtr)(monitorDpi | (monitorDpi << 16)), rectPointer); }
+        finally { Marshal.FreeHGlobal(rectPointer); placing = false; if (pin != null) pin.AllowPlacement = false; }
     }
 
     SetupPlacement? NearestPlacement()
