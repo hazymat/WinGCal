@@ -268,6 +268,7 @@
               <Slider x:Name="stripLightSlider" Minimum="0" Maximum="100" Width="220" IsSnapToTickEnabled="True" TickFrequency="5" VerticalAlignment="Center" />
               <TextBlock x:Name="stripLightText" Width="70" Margin="8,0,0,0" VerticalAlignment="Center" />
             </WrapPanel>
+            <TextBlock Style="{StaticResource Quiet}" Margin="108,0,0,0" Text="Light sweeping across today's and upcoming events in Agenda as you scroll" />
           </StackPanel>
         </Border>
         <Border Style="{StaticResource Card}">
@@ -286,7 +287,7 @@
           <StackPanel>
             <TextBlock Text="Glass" Style="{StaticResource CardTitle}" />
             <TextBlock Style="{StaticResource Quiet}" Text="For the glass skins. Paper, Technical and Wall calendar are solid." />
-            <CheckBox x:Name="glassBox" Content="Let the desktop show through the window, frosted (Windows 11)" Margin="0,4,0,8" />
+            <CheckBox x:Name="glassBox" Content="Let the desktop show through the window, frosted (Windows 11). Adds a slight 3D edge, a thin border round the window" Margin="0,4,0,8" />
             <StackPanel x:Name="glassControls">
               <CheckBox x:Name="clearGlassBox" Content="Clear window, frosted panels: the window is see-through with a glint at its edge, and each part of it is its own pane of frosted glass" Margin="0,0,0,8" />
               <StackPanel x:Name="clearControls">
