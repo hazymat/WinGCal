@@ -28,6 +28,8 @@ A pin button near the top right of the title strip (the WinSqueeze pin glyph; up
 | Z-order | Sits on the desktop, under other windows | Normal window |
 | Taskbar and Alt+Tab | Hidden | Shown |
 
+**Click brings it to the front** (Settings › Window, under the pin table; off by default): while pinned, clicking the widget brings it in front of other windows; after you click away it goes back to the desktop once the delay has passed (**Back to the desktop**, 0 to 30 seconds, default 5), so another app can be brought over it in the meantime. Clicking it again before then keeps it in front. Win+D still leaves it showing, and it stays locked in place.
+
 To move a pinned widget: unpin, move or resize, pin again. Hovering the title strip of a pinned widget shows a quiet lock hint the first time someone tries to drag it ("Unpin to move").
 
 Implementation: pinned sets the window's owner to the desktop (`Progman`), adds `WS_EX_TOOLWINDOW`, and keeps it at the bottom of the z-order (`HWND_BOTTOM` on activation). A fallback watches for Show desktop (foreground becomes `WorkerW`/`Progman`) and re-shows the window without activating it if Windows hid it anyway. The window stays top-level so the acrylic glass keeps working.

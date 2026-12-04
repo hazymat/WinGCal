@@ -12,6 +12,7 @@ public sealed class DesktopPin : IDisposable
     public bool Pinned { get; private set; }
     public bool AllowPlacement { get; set; } // true while WinGCal itself moves the window (monitor setups)
     public bool HiddenToTray { get; set; } // hidden on purpose (tray): not brought back with the desktop
+    public bool Raised { get; private set; } // Settings › Window › Click brings it to the front: in front while in use, back to the desktop after
 
     public DesktopPin(IntPtr handle)
     {
@@ -37,7 +38,8 @@ public sealed class DesktopPin : IDisposable
         if (!pinned && foregroundHook != IntPtr.Zero) { UnhookWinEvent(foregroundHook); foregroundHook = IntPtr.Zero; }
     }
 
-    public void SendToBottom() => SetWindowPos(windowHandle, BottomWindow, 0, 0, 0, 0, NoSize | NoMove | NoActivate);
+    public void SendToBottom() { Raised = false; SetWindowPos(windowHandle, BottomWindow, 0, 0, 0, 0, NoSize | NoMove | NoActivate); }
+    public void Raise() { if (!Pinned) return; Raised = true; SetWindowPos(windowHandle, TopWindow, 0, 0, 0, 0, NoSize | NoMove | NoActivate); }
 
     // Progman owns the desktop icons; its owned windows are shown with the desktop rather than minimised
     static IntPtr DesktopWindow() { var progman = FindWindow("Progman", null); return progman != IntPtr.Zero ? progman : GetShellWindow(); }
@@ -60,7 +62,7 @@ public sealed class DesktopPin : IDisposable
         {
             var position = Marshal.PtrToStructure<WindowPosition>(lParam);
             position.Flags |= NoMove | NoSize;
-            position.InsertAfter = BottomWindow; position.Flags &= ~NoZOrder;
+            if (!Raised) { position.InsertAfter = BottomWindow; position.Flags &= ~NoZOrder; }
             if ((position.Flags & HideFlag) != 0 && !HiddenToTray) position.Flags &= ~HideFlag; // stays showing, unless hidden to the tray
             Marshal.StructureToPtr(position, lParam, false);
         }
@@ -80,7 +82,7 @@ public sealed class DesktopPin : IDisposable
     const uint NoSize = 0x1, NoMove = 0x2, NoZOrder = 0x4, NoActivate = 0x10, HideFlag = 0x80, ForegroundEvent = 0x0003, OutOfContext = 0;
     const int WindowPositionChanging = 0x0046, SystemCommand = 0x0112;
     const long MoveCommand = 0xF010, SizeCommand = 0xF000, MinimiseCommand = 0xF020, MaximiseCommand = 0xF030;
-    static readonly IntPtr BottomWindow = new(1);
+    static readonly IntPtr BottomWindow = new(1), TopWindow = IntPtr.Zero;
     [StructLayout(LayoutKind.Sequential)] struct WindowPosition { public IntPtr Handle; public IntPtr InsertAfter; public int X, Y, Width, Height; public uint Flags; }
     delegate void WinEventProc(IntPtr hook, uint eventType, IntPtr window, int objectId, int childId, uint thread, uint time);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr handle, int index);

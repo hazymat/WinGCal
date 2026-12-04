@@ -106,7 +106,7 @@ public partial class SettingsWindow : Window
         setupsList.ItemsSource = Settings.Window.Setups.OrderByDescending(pair => pair.Key == currentKey).ThenByDescending(pair => pair.Value.LastUsed)
             .Select(pair => new SetupRow(pair.Key, pair.Value.Name, pair.Key == currentKey ? "  ✔ now" : "", $"{pair.Value.Width}×{pair.Value.Height} at {pair.Value.X}, {pair.Value.Y} · scale {pair.Value.UiScale * 100:0}%{(pair.Key == currentKey ? "" : $" · last used {pair.Value.LastUsed:d MMM}")}")).ToList();
         if (exportAccountsList.ItemsSource is not List<ExportRow> rows || !rows.Select(row => row.Email).SequenceEqual(Settings.Sync.Accounts)) exportAccountsList.ItemsSource = Settings.Sync.Accounts.Select(email => new ExportRow(email)).ToList();
-        pinnedBox.IsChecked = Settings.Window.Pinned;
+        pinnedBox.IsChecked = Settings.Window.Pinned; raiseOnClickBox.IsEnabled = Settings.Window.Pinned; raisePanel.IsEnabled = Settings.Window.Pinned && Settings.Window.RaiseOnClick;
         uiScaleSetupText.Text = Settings.Window.Setups.TryGetValue(currentKey, out var placement) ? $"For this monitor setup ({placement.Name})" : "For this monitor setup";
     }
 
@@ -368,8 +368,17 @@ public partial class SettingsWindow : Window
     // ---- Window ----
     void WireWindowTab()
     {
-        pinTable.ItemsSource = new List<KeyValuePair<string, (string, string)>> { new("Move and resize", ("Locked", "Title strip and edges")), new("Win+D", ("Stays showing", "Minimises")), new("Other windows", ("Always on top of it", "Normal")), new("Taskbar, Alt+Tab", ("Hidden", "Shown")) };
-        pinnedBox.Click += (sender, args) => { Settings.Window.Pinned = pinnedBox.IsChecked == true; Settings.Save(); App.ApplyPinned(); };
+        var window = Settings.Window;
+        void ShowPinChoices()
+        {
+            pinTable.ItemsSource = new List<KeyValuePair<string, (string, string)>> { new("Move and resize", ("Locked", "Title strip and edges")), new("Win+D", ("Stays showing", "Minimises")), new("Other windows", (window.RaiseOnClick ? "On top of it until clicked" : "Always on top of it", "Normal")), new("Taskbar, Alt+Tab", ("Hidden", "Shown")) };
+            raiseOnClickBox.IsChecked = window.RaiseOnClick; raiseOnClickBox.IsEnabled = window.Pinned; raisePanel.IsEnabled = window.Pinned && window.RaiseOnClick;
+            raiseSecondsSlider.Value = window.RaiseSeconds; raiseSecondsText.Text = window.RaiseSeconds == 0 ? "straight away" : window.RaiseSeconds == 1 ? "after 1 second" : $"after {window.RaiseSeconds} seconds";
+        }
+        ShowPinChoices();
+        pinnedBox.Click += (sender, args) => { window.Pinned = pinnedBox.IsChecked == true; Settings.Save(); App.ApplyPinned(); ShowPinChoices(); };
+        raiseOnClickBox.Click += (sender, args) => { window.RaiseOnClick = raiseOnClickBox.IsChecked == true; Settings.Save(); ShowPinChoices(); };
+        raiseSecondsSlider.ValueChanged += (sender, args) => { if (window.RaiseSeconds == (int)raiseSecondsSlider.Value) return; window.RaiseSeconds = (int)raiseSecondsSlider.Value; Settings.Save(); ShowPinChoices(); };
         startWithWindowsBox.IsChecked = Settings.General.StartWithWindows; startWithWindowsBox.IsEnabled = !AppPaths.IsPortable;
         startWithWindowsBox.Click += (sender, args) => { Settings.General.StartWithWindows = startWithWindowsBox.IsChecked == true; Settings.Save(); try { StartupRegistration.Apply(Settings.General.StartWithWindows); } catch { } };
         var general = Settings.General;

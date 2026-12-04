@@ -56,6 +56,8 @@ public class LookSettings
 public class WindowSettings
 {
     public bool Pinned { get; set; } // unpinned on first install; pin it once it is where you want it
+    public bool RaiseOnClick { get; set; } // pinned: a click brings it in front of other windows; it goes back to the desktop RaiseSeconds after you click away
+    public int RaiseSeconds { get; set; } = 5;
     public Dictionary<string, SetupPlacement> Setups { get; set; } = new(); // by monitor setup key
 }
 
