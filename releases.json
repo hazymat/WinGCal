@@ -439,6 +439,56 @@
   "prerelease": true,
   "published": "2026-12-04T07:08:35Z"
  },
+ "v0.1.183": {
+  "assets": {
+   "WinGCal-0.1.183-dev-full.nupkg": 2,
+   "WinGCal-Portable.exe": 1,
+   "WinGCal-Setup.exe": 1,
+   "releases.dev.json": 2
+  },
+  "prerelease": true,
+  "published": "2026-12-04T10:01:49Z"
+ },
+ "v0.1.185": {
+  "assets": {
+   "WinGCal-0.1.185-dev-full.nupkg": 2,
+   "WinGCal-Portable.exe": 1,
+   "WinGCal-Setup.exe": 1,
+   "releases.dev.json": 2
+  },
+  "prerelease": true,
+  "published": "2026-12-04T10:30:35Z"
+ },
+ "v0.1.190": {
+  "assets": {
+   "WinGCal-0.1.190-dev-full.nupkg": 2,
+   "WinGCal-Portable.exe": 1,
+   "WinGCal-Setup.exe": 1,
+   "releases.dev.json": 2
+  },
+  "prerelease": true,
+  "published": "2026-12-04T11:16:03Z"
+ },
+ "v0.1.193": {
+  "assets": {
+   "WinGCal-0.1.193-dev-full.nupkg": 2,
+   "WinGCal-Portable.exe": 1,
+   "WinGCal-Setup.exe": 1,
+   "releases.dev.json": 2
+  },
+  "prerelease": true,
+  "published": "2026-12-04T11:18:32Z"
+ },
+ "v0.1.195": {
+  "assets": {
+   "WinGCal-0.1.195-dev-full.nupkg": 3,
+   "WinGCal-Portable.exe": 2,
+   "WinGCal-Setup.exe": 1,
+   "releases.dev.json": 2
+  },
+  "prerelease": true,
+  "published": "2026-12-04T15:26:30Z"
+ },
  "v0.1.2": {
   "assets": {
    "WinGCal-0.1.2-dev-full.nupkg": 1,
