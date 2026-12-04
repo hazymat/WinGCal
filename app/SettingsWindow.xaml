@@ -268,6 +268,7 @@
               <Slider x:Name="stripLightSlider" Minimum="0" Maximum="100" Width="220" IsSnapToTickEnabled="True" TickFrequency="5" VerticalAlignment="Center" />
               <TextBlock x:Name="stripLightText" Width="70" Margin="8,0,0,0" VerticalAlignment="Center" />
             </WrapPanel>
+            <TextBlock Style="{StaticResource Quiet}" Margin="108,0,0,0" Text="Light sweeping across today's and upcoming events in Agenda as you scroll" />
           </StackPanel>
         </Border>
         <Border Style="{StaticResource Card}">
