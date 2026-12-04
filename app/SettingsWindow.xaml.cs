@@ -383,8 +383,8 @@ public partial class SettingsWindow : Window
             if (showingPin) return;
             var window = Settings.Window; var position = (int)pinSlider.Value; var pinned = position < NotPinnedPosition;
             if (pinned) { window.RaiseOnClick = position > 0; if (position > 0) window.RaiseSeconds = position; }
-            Settings.Save(); ShowPinChoices();
-            if (pinned != window.Pinned) { window.Pinned = pinned; Settings.Save(); App.ApplyPinned(); App.NotifySettingsChanged(); }
+            var pinChanged = pinned != window.Pinned; window.Pinned = pinned; Settings.Save(); ShowPinChoices();
+            if (pinChanged) { App.ApplyPinned(); App.NotifySettingsChanged(); }
         };
         startWithWindowsBox.IsChecked = Settings.General.StartWithWindows; startWithWindowsBox.IsEnabled = !AppPaths.IsPortable;
         startWithWindowsBox.Click += (sender, args) => { Settings.General.StartWithWindows = startWithWindowsBox.IsChecked == true; Settings.Save(); try { StartupRegistration.Apply(Settings.General.StartWithWindows); } catch { } };
