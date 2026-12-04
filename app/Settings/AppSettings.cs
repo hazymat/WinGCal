@@ -119,8 +119,22 @@ public class AppSettings
 
     public static AppSettings Load()
     {
-        try { return File.Exists(AppPaths.SettingsFile) ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(AppPaths.SettingsFile), jsonOptions) ?? new() : new(); }
+        try { var loaded = File.Exists(AppPaths.SettingsFile) ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(AppPaths.SettingsFile), jsonOptions) ?? new() : new(); loaded.UpgradeSetups(); return loaded; }
         catch { return new(); }
+    }
+
+    // Old monitor ids carried a per-start hash and sometimes lost the serial mid-dock: re-key every setup by its stable id, newest wins
+    void UpgradeSetups()
+    {
+        var withSerial = Window.Setups.Values.Select(placement => placement.MonitorId).Concat(Window.Setups.Keys.SelectMany(key => key.Split('+'))).Select(Shell.MonitorSetup.Upgrade).Where(id => id.Contains('-')).Distinct().ToList();
+        string Stable(string id) { id = Shell.MonitorSetup.Upgrade(id); var serials = withSerial.Where(candidate => candidate.StartsWith(id + "-")).ToList(); return !id.Contains('-') && serials.Count == 1 ? serials[0] : id; }
+        var upgraded = new Dictionary<string, SetupPlacement>();
+        foreach (var (key, placement) in Window.Setups.OrderBy(pair => pair.Value.LastUsed))
+        {
+            placement.MonitorId = Stable(placement.MonitorId);
+            upgraded[string.Join("+", key.Split('+').Select(Stable).OrderBy(id => id, StringComparer.Ordinal))] = placement;
+        }
+        Window.Setups = upgraded;
     }
 
     public void Save()

@@ -42,27 +42,32 @@ public static class MonitorSetup
     public static string KeyOf(List<Monitor> monitors) => string.Join("+", monitors.Select(monitor => monitor.Id).OrderBy(id => id, StringComparer.Ordinal));
     public static string NameOf(List<Monitor> monitors) => string.Join(" + ", monitors.OrderByDescending(monitor => monitor.Internal).ThenBy(monitor => monitor.Bounds.X).Select(monitor => monitor.Name));
 
-    // Hardware id (e.g. DEL41F3) plus the EDID serial from the registry, so the same monitor on another port or dock is still the same monitor
+    // Hardware id (e.g. DEL41F3) plus the EDID serial from the registry, so the same monitor on another port, dock or boot is still the same monitor.
+    // No port or instance in the id: those change between boots and docks (two identical serial-less monitors are told apart by position, above)
     static string IdFor(TargetDeviceName target)
     {
-        var maker = DecodeMaker(target.EdidManufactureId);
-        var hardwareId = $"{maker}{target.EdidProductCodeId:X4}";
+        var hardwareId = $"{DecodeMaker(target.EdidManufactureId)}{target.EdidProductCodeId:X4}";
         var serial = "";
         // \\?\DISPLAY#DEL41F3#5&1a2b3c&0&UID4352#{guid}: the middle parts name the registry key holding the EDID
-        var parts = target.MonitorDevicePath.Split('#');
-        if (parts.Length >= 3)
-        {
-            hardwareId = parts[1];
-            try
-            {
-                using var key = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Enum\DISPLAY\{parts[1]}\{parts[2]}\Device Parameters");
-                if (key?.GetValue("EDID") is byte[] edid && edid.Length >= 128) serial = EdidSerial(edid);
-            }
-            catch { }
-            if (serial == "") serial = "port" + parts[2].GetHashCode().ToString("X8"); // no serial: tell the same model apart by where it's plugged in
-        }
+        var parts = target.MonitorDevicePath?.Split('#') ?? Array.Empty<string>();
+        if (parts.Length >= 3) { hardwareId = parts[1]; serial = SerialAt(parts[1], parts[2]); }
+        // Path not ready yet (mid-dock): use the serial every remembered instance of this model agrees on
+        if (serial == "") { var serials = InstanceSerials(hardwareId); if (serials.Count == 1) serial = serials[0]; }
         return serial == "" ? hardwareId : $"{hardwareId}-{serial}";
     }
+    static string SerialAt(string hardwareId, string instance)
+    {
+        try { using var key = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Enum\DISPLAY\{hardwareId}\{instance}\Device Parameters"); return key?.GetValue("EDID") is byte[] edid && edid.Length >= 128 ? EdidSerial(edid) : ""; }
+        catch { return ""; }
+    }
+    static List<string> InstanceSerials(string hardwareId)
+    {
+        try { using var model = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Enum\DISPLAY\{hardwareId}"); return model == null ? new() : model.GetSubKeyNames().Select(instance => SerialAt(hardwareId, instance)).Where(serial => serial != "").Distinct().ToList(); }
+        catch { return new(); }
+    }
+
+    // Saved ids from older versions ended in "-port" + a hash that changed every start, so no setup was ever recognised again: strip it
+    public static string Upgrade(string id) => System.Text.RegularExpressions.Regex.Replace(id, "-port[0-9A-F]{8}", "");
 
     // The serial-number text descriptor if there is one, else the 32-bit serial at bytes 12-15 (often zero)
     static string EdidSerial(byte[] edid)

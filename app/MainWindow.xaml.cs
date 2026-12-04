@@ -279,12 +279,13 @@ public partial class MainWindow : Window
         var monitor = placement == null ? null : monitors.FirstOrDefault(candidate => candidate.Id == placement.MonitorId);
         monitor ??= monitors.FirstOrDefault(candidate => candidate.Bounds.X == 0 && candidate.Bounds.Y == 0) ?? monitors.First();
         int width, height, x, y;
-        if (placement != null) { width = placement.Width; height = placement.Height; x = monitor.Bounds.X + placement.X; y = monitor.Bounds.Y + placement.Y; }
+        var dpiScale = GetDpiForWindow(handle) / 96.0;
+        if (placement != null && placement.MonitorId == monitor.Id) { width = placement.Width; height = placement.Height; x = monitor.Bounds.X + placement.X; y = monitor.Bounds.Y + placement.Y; }
         else
         {
-            // First run: top right of the main screen's desk space, about a third of its width
-            var dpiScale = GetDpiForWindow(handle) / 96.0;
-            width = (int)Math.Min(monitor.WorkArea.Width * 0.45, 900 * dpiScale); height = (int)Math.Min(monitor.WorkArea.Height * 0.7, 660 * dpiScale);
+            // First run, or the remembered monitor isn't here: top right of the main screen's desk space (a borrowed size is kept), never another monitor's offsets
+            width = placement?.Width ?? (int)Math.Min(monitor.WorkArea.Width * 0.45, 900 * dpiScale); height = placement?.Height ?? (int)Math.Min(monitor.WorkArea.Height * 0.7, 660 * dpiScale);
+            width = Math.Min(width, monitor.WorkArea.Width); height = Math.Min(height, monitor.WorkArea.Height);
             x = monitor.WorkArea.Right - width - (int)(24 * dpiScale); y = monitor.WorkArea.Top + (int)(24 * dpiScale);
         }
         // Kept wholly inside the monitor's desk space
