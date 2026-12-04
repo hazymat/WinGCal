@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     FrostPanels? frost;
     readonly DispatcherTimer placementSaveTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
     readonly DispatcherTimer displaysSettleTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
+    readonly DispatcherTimer lowerTimer = new();
     CancellationTokenSource? signInCancel;
 
     public MainWindow()
@@ -32,7 +33,10 @@ public partial class MainWindow : Window
         InitializeComponent();
         Loaded += async (sender, args) => await InitWebViewAsync();
         SourceInitialized += (sender, args) => { pin = new DesktopPin(new WindowInteropHelper(this).Handle); frost = new FrostPanels(this); RestorePlacement(); ApplyWindowStyle(); ApplyPinned(); };
-        Activated += (sender, args) => { OnFirstActivation(); RefreshDpi(); if (App.Settings.Window.Pinned) pin?.SendToBottom(); };
+        Activated += (sender, args) => { OnFirstActivation(); RefreshDpi(); lowerTimer.Stop(); if (!App.Settings.Window.Pinned) return; if (App.Settings.Window.RaiseOnClick) pin?.Raise(); else pin?.SendToBottom(); frost?.Sync(); };
+        // Click brings it to the front (pinned): back to the desktop a few seconds after another window takes over, unless it's clicked again first
+        Deactivated += (sender, args) => { if (pin?.Raised != true) return; lowerTimer.Interval = TimeSpan.FromSeconds(Math.Max(0.1, App.Settings.Window.RaiseSeconds)); lowerTimer.Start(); };
+        lowerTimer.Tick += (sender, args) => { lowerTimer.Stop(); if (IsActive || !App.Settings.Window.Pinned) return; pin?.SendToBottom(); frost?.Sync(); };
         IsVisibleChanged += (sender, args) => { if (IsVisible) RefreshDpi(); };
         StateChanged += (sender, args) => { UpdateFrameMargin(); PushWindowState(); placementSaveTimer.Stop(); placementSaveTimer.Start(); };
         LocationChanged += (sender, args) => { if (!placing) { placementSaveTimer.Stop(); placementSaveTimer.Start(); } if (wallpaperFrost) PushWallpaper(); CheckBehind(); };
