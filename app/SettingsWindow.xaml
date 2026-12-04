@@ -381,12 +381,16 @@
       <StackPanel Margin="20,8,20,16">
         <Border Style="{StaticResource Card}">
           <StackPanel>
-            <DockPanel><CheckBox DockPanel.Dock="Right" x:Name="pinnedBox" Content="On" Margin="0" FontWeight="SemiBold" VerticalAlignment="Center" /><TextBlock Text="Pinned to the desktop" Style="{StaticResource CardTitle}" /></DockPanel>
+            <TextBlock Text="Pinned to the desktop" Style="{StaticResource CardTitle}" />
+            <Grid Margin="0,6,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+              <TextBlock Text="Pinned" Style="{StaticResource Quiet}" Margin="0,0,8,0" VerticalAlignment="Center" />
+              <Slider Grid.Column="1" x:Name="pinSlider" Minimum="0" Maximum="31" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Text="Not pinned" Style="{StaticResource Quiet}" Margin="8,0,0,0" VerticalAlignment="Center" />
+            </Grid>
+            <TextBlock x:Name="pinModeText" FontWeight="SemiBold" Margin="0,6,0,0" TextWrapping="Wrap" />
             <ListView Style="{StaticResource Table}" Margin="0,8,0,0" x:Name="pinTable">
               <ListView.View><GridView><GridViewColumn Header="" Width="170" DisplayMemberBinding="{Binding Key}" /><GridViewColumn Header="Pinned" Width="170" DisplayMemberBinding="{Binding Value.Item1}" /><GridViewColumn Header="Unpinned" Width="170" DisplayMemberBinding="{Binding Value.Item2}" /></GridView></ListView.View>
             </ListView>
-            <CheckBox x:Name="raiseOnClickBox" Content="Click brings it to the front" Margin="0,12,0,0" />
-            <WrapPanel x:Name="raisePanel" Margin="24,6,0,0"><TextBlock Text="Back to the desktop" MinWidth="140" VerticalAlignment="Center" /><Slider x:Name="raiseSecondsSlider" Minimum="0" Maximum="30" Width="200" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center" /><TextBlock x:Name="raiseSecondsText" Width="140" Margin="10,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center" /></WrapPanel>
           </StackPanel>
         </Border>
         <Border Style="{StaticResource Card}">

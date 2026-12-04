@@ -28,7 +28,7 @@ A pin button near the top right of the title strip (the WinSqueeze pin glyph; up
 | Z-order | Sits on the desktop, under other windows | Normal window |
 | Taskbar and Alt+Tab | Hidden | Shown |
 
-**Click brings it to the front** (Settings › Window, under the pin table; off by default): while pinned, clicking the widget brings it in front of other windows; after you click away it goes back to the desktop once the delay has passed (**Back to the desktop**, 0 to 30 seconds, default 5), so another app can be brought over it in the meantime. Clicking it again before then keeps it in front. Win+D still leaves it showing, and it stays locked in place.
+**Settings › Window › Pinned to the desktop** is one slider: far left = pinned, stays behind other windows; 1 to 30 = pinned, and a click brings it to the front until that many seconds after you click away; far right = not pinned (a normal window). The line under it says what the current position does. The pin button pins it in the last pinned position (far left until changed). Win+D still leaves a pinned widget showing, and it stays locked in place.
 
 To move a pinned widget: unpin, move or resize, pin again. Hovering the title strip of a pinned widget shows a quiet lock hint the first time someone tries to drag it ("Unpin to move").
 
