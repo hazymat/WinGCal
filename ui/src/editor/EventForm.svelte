@@ -1,7 +1,8 @@
 <script lang="ts">
   import CalendarPicker from './CalendarPicker.svelte'
   import { sendToShell } from '../bridge'
-  import { addDays, dayKey, parseWhen } from '../lib/dates'
+  import { addDays, dayKey, formatTime, parseWhen } from '../lib/dates'
+  import { findTitleTime, withoutTime, type TitleTime } from '../lib/titleTime'
   import Icon from '../parts/Icon.svelte'
   import SaveChanges from './SaveChanges.svelte'
   import type { EditorEvent, EditorCalendar } from './types'
@@ -59,7 +60,7 @@
     saving = true; sendToShell(message)
   }
   function onKey(keyEvent: KeyboardEvent) {
-    if ((keyEvent.key === 's' && keyEvent.ctrlKey) || (keyEvent.key === 'Enter' && (keyEvent.ctrlKey || !(keyEvent.target as HTMLElement).matches('textarea, button, a')))) { keyEvent.preventDefault(); save() }
+    if ((keyEvent.key === 's' && keyEvent.ctrlKey) || (keyEvent.key === 'Enter' && (keyEvent.ctrlKey || !(keyEvent.target as HTMLElement).matches('textarea:not(.title), button, a')))) { keyEvent.preventDefault(); save() }
   }
   // Esc: backs out of a question first, closes straight away when nothing changed, otherwise asks (Save is the default)
   const unsaved = $derived(dirty && !readOnly)
@@ -70,6 +71,48 @@
     keyEvent.preventDefault()
     if (confirmingDelete) confirmingDelete = false; else if (askingSave) askingSave = false; else if (unsaved && !saving) askingSave = true; else closeWindow()
   }
+  // A time typed in the title is underlined and offered in a small balloon (Tab or click sets it); once set, editing the words moves the time with them, deleting them puts the old time back
+  type Times = { allDay: boolean; startDate: string; startTime: string; endDate: string; endTime: string }
+  const timesOf = (from: Draft | Times): Times => ({ allDay: from.allDay, startDate: from.startDate, startTime: from.startTime, endDate: from.endDate, endTime: from.endTime })
+  const titleTime = $derived(findTitleTime(draft.title))
+  let timeSet = $state<{ before: Times; applied: Times; at: number } | null>(null), titleFocused = $state(false), balloonHovered = $state(false), titleMark: HTMLElement | undefined = $state(), balloonAt = $state({ left: 0, top: 0, above: true })
+  const atMinutes = (minutes: number) => { const moment = parseWhen(draft.startDate); moment.setMinutes(minutes); return moment }
+  function timesFor(found: TitleTime): Times {
+    const startDay = parseWhen(draft.startDate), was = timesOf(draft), length = was.allDay ? 60 : Math.max(15, (new Date(`${was.endDate}T${was.endTime}`).getTime() - new Date(`${was.startDate}T${was.startTime}`).getTime()) / 60_000)
+    const currentStart = was.allDay ? null : (new Date(`${was.startDate}T${was.startTime}`).getTime() - startDay.getTime()) / 60_000
+    let start = found.start ?? currentStart ?? (found.end ?? 0) - 60, end = found.end ?? start + length
+    if (end <= start) start = end - 60
+    const startAt = atMinutes(start), endAt = atMinutes(end)
+    return { allDay: false, startDate: dayKey(startAt), startTime: clock(startAt), endDate: dayKey(endAt), endTime: clock(endAt) }
+  }
+  const sameTimes = (first: Times, second: Times) => JSON.stringify(first) === JSON.stringify(second)
+  const offerLabel = $derived(!titleTime ? '' : titleTime.start !== null && titleTime.end !== null ? `Set ${formatTime(atMinutes(titleTime.start))} – ${formatTime(atMinutes(titleTime.end))}` : titleTime.start !== null ? `Set start ${formatTime(atMinutes(titleTime.start))}` : `Set end ${formatTime(atMinutes(titleTime.end ?? 0))}`)
+  const offering = $derived(!!titleTime && !timeSet && !readOnly && !sameTimes(timesFor(titleTime), timesOf(draft)))
+  const balloonShown = $derived((titleFocused || balloonHovered) && !!titleTime && (offering || !!timeSet))
+  function onTitleInput() {
+    if (!timeSet) return
+    if (!sameTimes(timesOf(draft), timeSet.applied)) timeSet = null // changed by hand since: leave it alone
+    else if (!titleTime) { Object.assign(draft, timeSet.before); timeSet.applied = timesOf(draft) } // words gone (or half retyped): old time back, until they come back in the same place
+    else if (Math.abs(titleTime.from - timeSet.at) > 3) { Object.assign(draft, timeSet.before); timeSet = null }
+    else { const moved = timesFor(titleTime); Object.assign(draft, moved); timeSet.applied = moved; timeSet.at = titleTime.from }
+  }
+  function setTime() { if (!titleTime) return; const before = timesOf(draft), applied = timesFor(titleTime); Object.assign(draft, applied); timeSet = { before, applied, at: titleTime.from } }
+  function resetTime() { if (timeSet) Object.assign(draft, timeSet.before); timeSet = null }
+  function removeFromTitle() { if (!titleTime) return; draft.title = withoutTime(draft.title, titleTime); timeSet = null; titleInput?.focus() }
+  function onTitleKey(keyEvent: KeyboardEvent) {
+    if (keyEvent.key === 'Enter') keyEvent.preventDefault()
+    if (keyEvent.key === 'Tab' && !keyEvent.shiftKey && balloonShown) { keyEvent.preventDefault(); if (timeSet) removeFromTitle(); else setTime() }
+  }
+  // The balloon sits just above the underlined words (below them when they're on a wrapped line), inside the window
+  $effect(() => {
+    if (!balloonShown || !titleMark) return
+    void draft.title; void offerLabel; void timeSet
+    requestAnimationFrame(() => {
+      if (!titleMark || !titleInput) return
+      const words = titleMark.getClientRects()[0] ?? titleMark.getBoundingClientRect(), box = titleInput.getBoundingClientRect(), above = words.top - box.top < 20
+      balloonAt = { left: Math.max(8, Math.min(words.left - 6, innerWidth - (above ? 96 : 8) - 230)), top: above ? words.top - 6 : words.bottom + 6, above }
+    })
+  })
   let deleteButton: HTMLButtonElement | undefined = $state(), titleInput: HTMLTextAreaElement | undefined = $state(), form: HTMLDivElement | undefined = $state()
   // The delete question grows the window by whatever no longer fits, rather than leaving it to scroll
   $effect(() => { if (!(confirmingDelete || askingSave) || !form) return; requestAnimationFrame(() => { if (!form) return; const overflow = form.scrollHeight - form.clientHeight; if (overflow > 0) sendToShell({ type: 'growWindow', by: overflow }) }) })
@@ -81,7 +124,17 @@
 <svelte:window onkeydown={onEscape} />
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="form" bind:this={form} onkeydown={onKey} style="--colour: {event?.colour || calendar?.colour || '#4f8ef7'}">
-  <div class="title-row"><span class="swatch"></span><textarea class="title" rows="1" bind:this={titleInput} bind:value={draft.title} placeholder={event ? 'Title' : 'Add a title'} disabled={readOnly} onkeydown={(keyEvent) => { if (keyEvent.key === 'Enter') keyEvent.preventDefault() }}></textarea></div>
+  <div class="title-row"><span class="swatch"></span><div class="title-box">
+    <textarea class="title" rows="1" bind:this={titleInput} bind:value={draft.title} placeholder={event ? 'Title' : 'Add a title'} disabled={readOnly} oninput={onTitleInput} onkeydown={onTitleKey} onfocus={() => titleFocused = true} onblur={() => titleFocused = false} onscroll={(scrollEvent) => { const mirror = scrollEvent.currentTarget.nextElementSibling; if (mirror) mirror.scrollTop = scrollEvent.currentTarget.scrollTop }}></textarea>
+    {#if titleTime}<div class="title mirror" aria-hidden="true">{draft.title.slice(0, titleTime.from)}<mark class:set={!!timeSet} bind:this={titleMark}>{draft.title.slice(titleTime.from, titleTime.to)}</mark>{draft.title.slice(titleTime.to)}</div>{/if}
+  </div></div>
+  {#if balloonShown}
+    <!-- Never takes the focus from the title, so typing carries on -->
+    <div class="balloon" class:above={balloonAt.above} style="left: {balloonAt.left}px; top: {balloonAt.top}px" role="toolbar" tabindex="-1" onmousedown={(mouseEvent) => mouseEvent.preventDefault()} onmouseenter={() => balloonHovered = true} onmouseleave={() => balloonHovered = false}>
+      {#if timeSet}<button onclick={removeFromTitle} title="The time is set: take the words out of the title"><Icon name="close" size={12} />Remove from title<kbd>Tab</kbd></button><button class="quiet-button" onclick={resetTime}>Reset</button>
+      {:else}<button onclick={setTime}><Icon name="clock" size={12} />{offerLabel}<kbd>Tab</kbd></button>{/if}
+    </div>
+  {/if}
   <div class="row quiet"><Icon name="calendar" size={15} />
     {#if event}<span>{calendar?.name}{calendar ? ' · ' + calendar.account : ''}{readOnly ? ' (read only)' : ''}</span>
     {:else}<CalendarPicker calendars={writable} bind:value={draft.calendarKey} />{/if}
@@ -121,7 +174,19 @@
   input:not([type="checkbox"]):not([type="radio"]), textarea { min-width: 0; background: color-mix(in srgb, var(--fg) 6%, transparent); color: var(--fg); border: 1px solid var(--line); border-radius: 7px; padding: 5px 9px; font: inherit; font-size: 13px; outline: none; color-scheme: light dark; }
   input:focus, textarea:focus { border-color: var(--accent); }
   input:disabled, textarea:disabled { opacity: 0.75; }
-  .title { flex: 1; font-size: 14px !important; font-weight: 650; line-height: 1.3; padding: 6px 10px !important; resize: none; field-sizing: content; min-height: 0; max-height: 5.4em; overflow-y: auto; margin-left: 0; } /* wraps rather than cutting long titles off */
+  .title-box { flex: 1; min-width: 0; position: relative; display: flex; }
+  .mirror { position: absolute; inset: 0; margin: 0; border-color: transparent; background: none; color: transparent; white-space: pre-wrap; overflow-wrap: break-word; overflow: hidden; pointer-events: none; max-height: none; }
+  mark { color: transparent; background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 3px; text-decoration: underline dotted 2px var(--accent); text-underline-offset: 4px; text-decoration-skip-ink: none; }
+  mark.set { text-decoration-style: solid; }
+  .balloon { position: fixed; z-index: 20; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 9px; background: var(--popover); backdrop-filter: blur(14px); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28); animation: balloon-in 140ms ease-out; white-space: nowrap; }
+  .balloon.above { transform: translateY(-100%); }
+  .balloon button { height: 24px; padding: 0 8px; display: flex; align-items: center; gap: 5px; border-radius: 6px; background: none; color: var(--fg); font-size: 12px; font-weight: 600; }
+  .balloon button:hover { background: var(--hover); }
+  .balloon button :global(svg) { color: var(--accent); }
+  .balloon .quiet-button { color: var(--fg-quiet); font-weight: 500; }
+  .balloon kbd { margin-left: 2px; font-size: 10px; }
+  @keyframes balloon-in { from { opacity: 0; } }
+  .title { flex: 1; width: 100%; box-sizing: border-box; font-size: 14px !important; font-weight: 650; line-height: 1.3; padding: 6px 10px !important; resize: none; field-sizing: content; min-height: 0; max-height: 5.4em; overflow-y: auto; margin-left: 0; } /* wraps rather than cutting long titles off */
   .row { display: flex; align-items: center; gap: 10px; min-height: 30px; font-size: 13px; }
   .row + .times { margin-top: -2px; }
   .row :global(svg) { color: var(--fg-quiet); flex: none; }
