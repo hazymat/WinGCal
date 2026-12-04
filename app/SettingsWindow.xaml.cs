@@ -106,7 +106,7 @@ public partial class SettingsWindow : Window
         setupsList.ItemsSource = Settings.Window.Setups.OrderByDescending(pair => pair.Key == currentKey).ThenByDescending(pair => pair.Value.LastUsed)
             .Select(pair => new SetupRow(pair.Key, pair.Value.Name, pair.Key == currentKey ? "  ✔ now" : "", $"{pair.Value.Width}×{pair.Value.Height} at {pair.Value.X}, {pair.Value.Y} · scale {pair.Value.UiScale * 100:0}%{(pair.Key == currentKey ? "" : $" · last used {pair.Value.LastUsed:d MMM}")}")).ToList();
         if (exportAccountsList.ItemsSource is not List<ExportRow> rows || !rows.Select(row => row.Email).SequenceEqual(Settings.Sync.Accounts)) exportAccountsList.ItemsSource = Settings.Sync.Accounts.Select(email => new ExportRow(email)).ToList();
-        pinnedBox.IsChecked = Settings.Window.Pinned; raiseOnClickBox.IsEnabled = Settings.Window.Pinned; raisePanel.IsEnabled = Settings.Window.Pinned && Settings.Window.RaiseOnClick;
+        ShowPinChoices();
         uiScaleSetupText.Text = Settings.Window.Setups.TryGetValue(currentKey, out var placement) ? $"For this monitor setup ({placement.Name})" : "For this monitor setup";
     }
 
@@ -366,19 +366,26 @@ public partial class SettingsWindow : Window
     }
 
     // ---- Window ----
+    const int NotPinnedPosition = 31;
+    bool showingPin;
+    void ShowPinChoices()
+    {
+        var window = Settings.Window; showingPin = true;
+        pinSlider.Value = !window.Pinned ? NotPinnedPosition : window.RaiseOnClick ? Math.Clamp(window.RaiseSeconds, 1, 30) : 0; showingPin = false;
+        pinModeText.Text = !window.Pinned ? "A normal window" : !window.RaiseOnClick ? "Stays behind other windows" : $"A click brings it to the front, back to the desktop {window.RaiseSeconds} s after you click away";
+        pinTable.ItemsSource = new List<KeyValuePair<string, (string, string)>> { new("Move and resize", ("Locked", "Title strip and edges")), new("Win+D", ("Stays showing", "Minimises")), new("Other windows", (window.RaiseOnClick ? "On top of it until clicked" : "Always on top of it", "Normal")), new("Taskbar, Alt+Tab", ("Hidden", "Shown")) };
+    }
     void WireWindowTab()
     {
-        var window = Settings.Window;
-        void ShowPinChoices()
+        // One slider (Mat 4 Dec): far left = pinned and stays behind, 1-30 = pinned and a click brings it to the front for that many seconds after clicking away, far right = not pinned
+        pinSlider.ValueChanged += (sender, args) =>
         {
-            pinTable.ItemsSource = new List<KeyValuePair<string, (string, string)>> { new("Move and resize", ("Locked", "Title strip and edges")), new("Win+D", ("Stays showing", "Minimises")), new("Other windows", (window.RaiseOnClick ? "On top of it until clicked" : "Always on top of it", "Normal")), new("Taskbar, Alt+Tab", ("Hidden", "Shown")) };
-            raiseOnClickBox.IsChecked = window.RaiseOnClick; raiseOnClickBox.IsEnabled = window.Pinned; raisePanel.IsEnabled = window.Pinned && window.RaiseOnClick;
-            raiseSecondsSlider.Value = window.RaiseSeconds; raiseSecondsText.Text = window.RaiseSeconds == 0 ? "straight away" : window.RaiseSeconds == 1 ? "after 1 second" : $"after {window.RaiseSeconds} seconds";
-        }
-        ShowPinChoices();
-        pinnedBox.Click += (sender, args) => { window.Pinned = pinnedBox.IsChecked == true; Settings.Save(); App.ApplyPinned(); ShowPinChoices(); };
-        raiseOnClickBox.Click += (sender, args) => { window.RaiseOnClick = raiseOnClickBox.IsChecked == true; Settings.Save(); ShowPinChoices(); };
-        raiseSecondsSlider.ValueChanged += (sender, args) => { if (window.RaiseSeconds == (int)raiseSecondsSlider.Value) return; window.RaiseSeconds = (int)raiseSecondsSlider.Value; Settings.Save(); ShowPinChoices(); };
+            if (showingPin) return;
+            var window = Settings.Window; var position = (int)pinSlider.Value; var pinned = position < NotPinnedPosition;
+            if (pinned) { window.RaiseOnClick = position > 0; if (position > 0) window.RaiseSeconds = position; }
+            Settings.Save(); ShowPinChoices();
+            if (pinned != window.Pinned) { window.Pinned = pinned; Settings.Save(); App.ApplyPinned(); App.NotifySettingsChanged(); }
+        };
         startWithWindowsBox.IsChecked = Settings.General.StartWithWindows; startWithWindowsBox.IsEnabled = !AppPaths.IsPortable;
         startWithWindowsBox.Click += (sender, args) => { Settings.General.StartWithWindows = startWithWindowsBox.IsChecked == true; Settings.Save(); try { StartupRegistration.Apply(Settings.General.StartWithWindows); } catch { } };
         var general = Settings.General;
