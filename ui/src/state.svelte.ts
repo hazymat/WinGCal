@@ -63,5 +63,5 @@ export function toggleCalendar(key: string) {
 
 export function hint(text: string) { ui.hint = text; const shownText = text; setTimeout(() => { if (ui.hint === shownText) ui.hint = '' }, 2600) }
 
-// Today moves on at midnight without a restart
-setInterval(() => { const now = startOfDay(new Date()); if (now.getTime() !== ui.today.getTime()) ui.today = now }, 30_000)
+// Today moves on at midnight (or on waking from sleep) without a restart; a view left on today moves with it
+setInterval(() => { const now = startOfDay(new Date()); if (now.getTime() === ui.today.getTime()) return; if (ui.focus.getTime() === ui.today.getTime()) ui.focus = now; ui.today = now }, 30_000)

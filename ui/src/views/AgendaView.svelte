@@ -7,6 +7,7 @@
   import NextUp from '../parts/NextUp.svelte'
   import Icon from '../parts/Icon.svelte'
   import { warpScroll, isWarping } from '../lib/warp'
+  import { holdReadingDay } from '../lib/holdDay'
   import { carry } from '../lib/carry.svelte'
   import { glideWheel } from '../lib/glide'
   import { chaseOnView } from '../lib/chase'
@@ -24,6 +25,8 @@
   let settling = false
   $effect(() => { const focus = ui.focus; topDay = focus; wheelDay = null; span = 56; lookBack = 30; settling = true; requestAnimationFrame(() => { scrollToDay(focus, false); requestAnimationFrame(() => { settling = false; onListScroll() }) }) })
   function scrollToDay(day: Date, smooth: boolean) { const section = list?.querySelector<HTMLElement>(`[data-day="${dayKey(day)}"]`); if (!list) return; if (!section) { ui.focus = day; return } if (smooth) warpScroll(list, section.offsetTop - readingLine()); else list.scrollTop = section.offsetTop - readingLine() }
+  // Events arriving (after launch, or a sync) add days above: not yet scrolled, the focus day (today at launch) goes back on the reading line; scrolled, the day being read stays put
+  $effect.pre(() => { events; untrack(() => { if (!list || settling || growingBack) return; if (wheelDay || !sameDay(topDay, ui.focus)) holdReadingDay(list, readingLine()); else tick().then(() => scrollToDay(ui.focus, false)) }) })
   let growingBack = false, todayInView = $state(true)
   const { lamp, update: updateLamp } = createLamp() // tungsten over past days (lib/lamp)
   // The month above follows the day on the reading line
