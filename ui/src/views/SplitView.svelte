@@ -7,6 +7,8 @@
   import { addDays, addMonths, sameDay, startOfDay, startOfWeek, prefs, formatTime, dayKey, weekdayShort, shortDate } from '../lib/dates'
   import Icon from '../parts/Icon.svelte'
   import { warpScroll } from '../lib/warp'
+  import { holdReadingDay } from '../lib/holdDay'
+  import { tick, untrack } from 'svelte'
   import { glideWheel } from '../lib/glide'
   import { chaseOnView } from '../lib/chase'
   import { createLamp, paneTilt } from '../lib/lamp.svelte'
@@ -48,12 +50,15 @@
   const dayLabel = (day: Date) => { const offset = Math.round((day.getTime() - today.getTime()) / 86_400_000); return offset === 0 ? 'Today' : offset === 1 ? 'Tomorrow' : offset === -1 ? 'Yesterday' : `${weekdayShort(day)} ${shortDate(day)}` }
   const allDayLabel = (event: Placed, day: Date) => { const total = Math.round((event.endAt.getTime() - event.startAt.getTime()) / 86_400_000); if (total <= 1) return 'All day'; return `Day ${Math.round((startOfDay(day).getTime() - event.startAt.getTime()) / 86_400_000) + 1} of ${total}` }
 
+  let opened = false // the first placing (launch) lands at once, never a warp from the top
   $effect(() => {
     const focus = ui.focus
     if (focus.getTime() === focusFromScroll) return
-    if (focus < addDays(anchor, 14) || focus > addMonths(anchor, 8)) { anchor = addMonths(focus, -2); requestAnimationFrame(() => scrollToDay(focus, false)); return }
+    if (!opened || focus < addDays(anchor, 14) || focus > addMonths(anchor, 8)) { opened = true; anchor = addMonths(focus, -2); requestAnimationFrame(() => scrollToDay(focus, false)); return }
     requestAnimationFrame(() => scrollToDay(focus, true))
   })
+  // Events arriving (after launch, or a sync) add days above: untouched, the selected day (today at launch) goes back on the reading line; scrolled, the day being read stays put
+  $effect.pre(() => { events; untrack(() => { if (!list) return; if (userScrolling) holdReadingDay(list, readingLine()); else tick().then(() => { if (!userScrolling) scrollToDay(ui.focus, false) }) }) })
   $effect(() => { document.fonts?.ready.then(() => { if (!userScrolling) scrollToDay(ui.focus, false) }) })
   // The selected day sits a quarter of the way down, with a glimpse of the days before it above
   const readingLine = () => (list?.clientHeight ?? 0) * 0.25
