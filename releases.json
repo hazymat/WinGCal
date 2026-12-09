@@ -489,6 +489,16 @@
   "prerelease": true,
   "published": "2026-12-04T15:26:30Z"
  },
+ "v0.1.197": {
+  "assets": {
+   "WinGCal-0.1.197-dev-full.nupkg": 2,
+   "WinGCal-Portable.exe": 1,
+   "WinGCal-Setup.exe": 1,
+   "releases.dev.json": 2
+  },
+  "prerelease": true,
+  "published": "2026-12-09T11:43:29Z"
+ },
  "v0.1.2": {
   "assets": {
    "WinGCal-0.1.2-dev-full.nupkg": 1,
