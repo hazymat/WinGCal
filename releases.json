@@ -492,7 +492,7 @@
  "v0.1.197": {
   "assets": {
    "WinGCal-0.1.197-dev-full.nupkg": 2,
-   "WinGCal-Portable.exe": 1,
+   "WinGCal-Portable.exe": 2,
    "WinGCal-Setup.exe": 1,
    "releases.dev.json": 2
   },
